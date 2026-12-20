@@ -1,113 +1,113 @@
 # Agentic-SDLC-Agent-Skill
 
-ชุด custom agent และ skill สำหรับ GitHub Copilot ที่ใช้พาระบบ back-office จาก BRD หรือ HTML prototype ไปถึงแอปที่มี test, E2E และผลตรวจ security โดยรันบนเครื่องด้วย Copilot CLI หรือ VS Code agent mode กับ license Copilot Business ไม่ต้องใช้ cloud agent หรือ GitHub Actions
+Custom agents and skills for GitHub Copilot that take a back-office system from a BRD or an HTML prototype to a working app with tests, E2E and a security report. Everything runs on the developer's machine with the Copilot CLI or VS Code agent mode on a Copilot Business license. No cloud agent or GitHub Actions is needed.
 
-agent และ skill ทั้งหมดอยู่ใน `.github/` ชุดเดียว ใช้ได้ทั้งโปรเจกต์ที่เริ่มจาก BRD และที่เริ่มจาก HTML prototype ส่วนที่ต่างกันตามระบบเขียนไว้ใน `copilot-instructions.md` ซึ่งมีตัวอย่าง 2 ระบบใน `examples/`
+All agents and skills live in one `.github/` folder and work for projects that start from a BRD as well as from an HTML prototype. What differs per system goes in `copilot-instructions.md`; `examples/` has two of them.
 
-| Path | มีอะไร |
+| Path | Contents |
 |---|---|
-| `.github/agents/` | custom agent 4 ตัว |
-| `.github/skills/` | skill 9 ตัว: 5 ตัวใช้ได้กับทุกโปรเจกต์ อีก 4 ตัวเป็นของ domain ที่มีอนุมัติและ risk matrix |
-| `examples/rcsa/copilot-instructions.md` | ตัวอย่างจาก BRD: Risk Register และ RCSA มี 5 role, จำกัดข้อมูลตามสายงาน, risk matrix 5x5, Maker-Checker, admin override, change history แบบ append-only |
-| `examples/sales-doc/copilot-instructions.md` | ตัวอย่างจาก HTML prototype: ระบบเอกสารประกอบการขาย มี master data, upload ไฟล์, สิทธิ์ตาม role, history log |
+| `.github/agents/` | 4 custom agents |
+| `.github/skills/` | 9 skills: 5 for any project, 4 for domains with approvals and a risk matrix |
+| `examples/rcsa/copilot-instructions.md` | Example from a BRD: Risk Register and RCSA with 5 roles, department scoping, a 5x5 risk matrix, Maker-Checker, admin override and an append-only change history |
+| `examples/sales-doc/copilot-instructions.md` | Example from an HTML prototype: a sales document system with master data, file upload, role-based permissions and a history log |
 
-repo นี้ไม่มี `.github/copilot-instructions.md` ที่ root เพราะไม่ได้ตั้งใจให้ Copilot โหลด instruction ของระบบตัวอย่างขณะแก้ไข repo นี้
+There is no `.github/copilot-instructions.md` at the root on purpose, so Copilot does not load an example system's instructions while you edit this repo.
 
-## วิธีทำงาน
+## How it works
 
-agent แต่ละตัวทำหนึ่ง phase และอ่าน skill ที่เกี่ยวข้องเอง คนตัดสินใจที่ 2 จุด (Gate) และเป็นคน commit ทุก step agent ไม่ได้รับสิทธิ์ `git commit` หรือ `git push`
+Each agent handles one phase and reads the skills it needs. A person decides at two gates and makes every commit; agents are not allowed to run `git commit` or `git push`.
 
-| Step | Agent | Skill ที่ใช้ | ผลลัพธ์ |
+| Step | Agent | Skills | Output |
 |---|---|---|---|
-| 1. Spec | `brd-analyst` | `brd-to-user-story` | `specs/<feature>/spec.md`: user story, AC ที่มีเลข, traceability กลับไปที่ FR ID, open questions |
-| Gate 1 | คน | | ตอบ open questions, เช็คหัวข้อ Out of scope ว่าไม่มีอะไรหลุด |
-| 2. Implement | default agent | `brd-to-production` หรือ `prototype-to-production` + skill ของ domain | API, SQLite + trigger, UI |
-| 3. Test | `test-engineer` | `playwright-e2e` สำหรับ AC ที่ต้องใช้ browser | test ที่ตั้งชื่อตาม AC ID, `reports/test-report.md` |
-| 4. Review | `security-reviewer` (read-only) | `audit-log-pdpa-check` | ตาราง finding พร้อม ASVS ID และผล PASS / FAIL |
-| Gate 2 | คน | | triage finding ว่าจริงหรือไม่ และเทียบกับ BRD ไม่ใช่กับ skill |
-| 5. Fix | default agent | | แก้ตาม finding ที่ยืนยันแล้ว |
-| 6. E2E | `test-engineer` | `playwright-e2e` | ผล E2E ราย AC |
-| 7. SAST | `owasp-sast` | `owasp-sast-scan` | `reports/owasp-sast-report.md`: ผล scanner, triage, OWASP Top 10 2025, ตาราง ASVS v5.0.0 |
+| 1. Spec | `brd-analyst` | `brd-to-user-story` | `specs/<feature>/spec.md`: user stories, numbered ACs, traceability back to FR IDs, open questions |
+| Gate 1 | Person | | Answer the open questions and check the Out of scope section for anything that slipped out |
+| 2. Implement | default agent | `brd-to-production` or `prototype-to-production` + domain skills | API, SQLite + triggers, UI |
+| 3. Test | `test-engineer` | `playwright-e2e` for ACs that need a browser | Tests named by AC ID, `reports/test-report.md` |
+| 4. Review | `security-reviewer` (read-only) | `audit-log-pdpa-check` | Finding table with ASVS IDs and a PASS / FAIL verdict |
+| Gate 2 | Person | | Triage each finding and compare it with the BRD, not with the skill |
+| 5. Fix | default agent | | Fix the confirmed findings |
+| 6. E2E | `test-engineer` | `playwright-e2e` | E2E result per AC |
+| 7. SAST | `owasp-sast` | `owasp-sast-scan` | `reports/owasp-sast-report.md`: scanner results, triage, OWASP Top 10 2025, ASVS v5.0.0 table |
 
-## Agent และ skill
+## Agents and skills
 
-| ชื่อ | ประเภท | ใช้เมื่อ | ทำอะไร |
+| Name | Type | Use when | What it does |
 |---|---|---|---|
-| `brd-analyst` | agent | ทุกโปรเจกต์ | เขียน spec จาก BRD หรือ prototype แก้ได้เฉพาะ `specs/` สิ่งที่ต้นทางไม่ได้เขียนให้ไปอยู่ใน Open questions ห้ามเดาเป็น AC |
-| `test-engineer` | agent | ทุกโปรเจกต์ | เขียน test ด้วย `node:test` ตาม AC ID ถ้าเจอ bug ให้รายงาน ห้ามแก้ product code |
-| `security-reviewer` | agent | ทุกโปรเจกต์ | review แบบ read-only (tools: read, search) ตาม checklist |
-| `owasp-sast` | agent | ทุกโปรเจกต์ | รัน SAST บนเครื่องและเขียน report แก้ได้เฉพาะ `reports/` และไฟล์ config ของ ESLint |
-| `brd-to-user-story` | skill | ทุกโปรเจกต์ | รูปแบบ US-xx / AC-xx.y, MoSCoW ตาม BRD, ตาราง FR ID ไป US ID |
-| `brd-to-production` | skill | เริ่มจาก BRD | สร้างหน้าจอจากตาราง field ของ BRD, ทุก action เป็น REST endpoint ที่ตรวจสิทธิ์และเขียน history ใน transaction เดียวกัน |
-| `prototype-to-production` | skill | เริ่มจาก prototype | แปลง prototype HTML เป็น API + DB + UI โดยย้ายการตรวจสิทธิ์จากหน้าจอไปที่ server |
-| `rbac-role-matrix` | skill | มีตารางสิทธิ์ตาม role และสายงาน | โหลด `references/role-matrix.csv` ตอน start เป็นฟังก์ชัน `can()` ตัวเดียว, 401 / 403 / 404 ตามกรณี, test สร้างจาก CSV |
-| `risk-matrix-grading` | skill | มี risk matrix 5x5 (RCSA) | คำนวณ grade และ level จาก lookup table 25 ช่องที่ server เท่านั้น |
-| `maker-checker-workflow` | skill | มี workflow อนุมัติ | state machine Draft / Pending / Approved / Returned, คนส่งอนุมัติงานตัวเองไม่ได้, transition นอกตารางได้ 409 |
-| `audit-log-pdpa-check` | skill | ทุกโปรเจกต์ | checklist ของ audit trail, RBAC ฝั่ง server, PDPA และข้อ ASVS ที่ reviewer ต้องดู |
-| `playwright-e2e` | skill | ทุกโปรเจกต์ | E2E ด้วย `@playwright/test` ใช้ Chrome ที่มีในเครื่อง (`channel: 'chrome'`) ไม่ต้องดาวน์โหลด browser |
-| `owasp-sast-scan` | skill | ทุกโปรเจกต์ | Semgrep + ESLint security + npm audit, triage ทุก finding โดยอ่านโค้ด, ตรวจ anti-pattern ที่ scanner มองไม่เห็น และไล่ checklist ASVS |
+| `brd-analyst` | agent | Any project | Writes the spec from a BRD or prototype and can only edit `specs/`. Anything the source does not state goes to Open questions instead of becoming a guessed AC |
+| `test-engineer` | agent | Any project | Writes `node:test` tests by AC ID. Reports bugs and never edits product code |
+| `security-reviewer` | agent | Any project | Read-only review (tools: read, search) against the checklist |
+| `owasp-sast` | agent | Any project | Runs local SAST and writes the report. Can only edit `reports/` and the ESLint config |
+| `brd-to-user-story` | skill | Any project | US-xx / AC-xx.y format, MoSCoW from the BRD, FR ID to US ID table |
+| `brd-to-production` | skill | Starting from a BRD | Builds screens from the BRD field tables; every action is a REST endpoint that checks permissions and writes history in the same transaction |
+| `prototype-to-production` | skill | Starting from a prototype | Turns an HTML prototype into API + DB + UI and moves permission checks from the page to the server |
+| `rbac-role-matrix` | skill | Permissions by role and department | Loads `references/role-matrix.csv` at start into a single `can()` function, returns 401 / 403 / 404 per case, generates tests from the CSV |
+| `risk-matrix-grading` | skill | 5x5 risk matrix (RCSA) | Computes grade and level from a 25-cell lookup table, on the server only |
+| `maker-checker-workflow` | skill | Approval workflow | Draft / Pending / Approved / Returned state machine; makers cannot approve their own work; transitions outside the table return 409 |
+| `audit-log-pdpa-check` | skill | Any project | Checklist for audit trail, server-side RBAC, PDPA and the ASVS items the reviewer must check |
+| `playwright-e2e` | skill | Any project | E2E with `@playwright/test` on the installed Chrome (`channel: 'chrome'`), no browser download |
+| `owasp-sast-scan` | skill | Any project | Semgrep + ESLint security + npm audit, triages every finding by reading the code, checks anti-patterns scanners miss and walks the ASVS checklist |
 
-### วิธีตรวจ security
+### How the security check works
 
-ผลจาก scanner อย่างเดียวไม่พอ ใน pilot scanner รายงาน 26 ถึง 28 ข้อต่อรอบ แต่หลัง triage แล้วไม่มีข้อไหนเป็นปัญหาจริง ส่วน finding จริงทั้งหมดมาจาก agent ที่อ่านโค้ดตาม checklist skill จึงแยกการตรวจเป็น 3 ชั้น
+Scanner output is not enough. In the pilots the scanners reported 26 to 28 findings per run and none of them was a real issue after triage; every real finding came from the agent reading the code against a checklist. The skill therefore checks in three layers:
 
-1. scanner ที่ผลออกมาเหมือนกันทุกรอบ ได้แก่ Semgrep (`p/owasp-top-ten`, `p/javascript`, `p/nodejsscan`), `eslint-plugin-security` และ `npm audit`
-2. anti-pattern ที่ scanner จับไม่ได้ ใช้ `references/security-and-owasp.md` เช่น header (H1-H7), `X-Powered-By` (EX1), rate limit (AP1), log injection (L4), mass assignment (AZ4)
-3. checklist ASVS v5.0.0 ใน `references/asvs-v5-checklist.md` 58 ข้อ ส่วนใหญ่เป็น L1/L2 แต่ละข้อมีวิธีตรวจสำหรับ Node/Express และต้องเช็ค header ด้วย `curl -i` กับ server ที่รันอยู่ ข้อที่ขึ้นกับ SSO, session หรือ TLS ให้ใส่ผลเป็น `N/A-stub` ห้ามใส่ pass
+1. Scanners that give the same result every run: Semgrep (`p/owasp-top-ten`, `p/javascript`, `p/nodejsscan`), `eslint-plugin-security` and `npm audit`.
+2. Anti-patterns scanners cannot see, from `references/security-and-owasp.md`, such as headers (H1-H7), `X-Powered-By` (EX1), rate limiting (AP1), log injection (L4) and mass assignment (AZ4).
+3. The ASVS v5.0.0 checklist in `references/asvs-v5-checklist.md`: 58 rows, mostly L1/L2, each with how to check it in Node/Express. Headers must be checked with `curl -i` against the running server. Rows that depend on SSO, sessions or TLS are marked `N/A-stub`, never pass.
 
-ใน pilot เมื่อเพิ่มชั้นที่ 3 finding จริงเพิ่มจาก 5 เป็น 14 ข้อในระบบเอกสารประกอบการขาย และจาก 6 เป็น 10 ข้อใน RCSA ที่จับได้เพิ่มเช่น `X-Powered-By`, ไม่มี `Cache-Control: no-store`, log injection และ id ที่ส่งเป็น array แล้วผ่านการตรวจ แต่ step 7 ใช้ 12 ถึง 15 AI credits จากเดิมราว 2 credits เพราะ Copilot Fusion เลือก gpt-6.1-terra แทน gpt-6-luna และ agent เรียก tool 45 ถึง 59 ครั้ง
+In the pilots, adding the third layer raised real findings from 5 to 14 on the sales document system and from 6 to 10 on RCSA. New catches included `X-Powered-By`, a missing `Cache-Control: no-store`, log injection and an ID sent as an array that passed validation. Step 7 also went from about 2 to 12-15 AI credits: Copilot Fusion picked gpt-6.1-terra instead of gpt-6-luna and the agent made 45 to 59 tool calls.
 
-agent review ให้ผลไม่เหมือนกันทุกรอบ ใน pilot สองรอบที่รันกับโค้ดเดียวกันให้ severity และหมวด OWASP ต่างกันบางข้อ ใช้ผลนี้ช่วยคนตรวจได้ แต่ไม่ใช้แทน VA / pentest ก่อน go-live และไม่ควรสรุปว่าแอป "ผ่าน ASVS" จาก report นี้ เพราะเจ้าของระบบต้องเลือกระดับเป้าหมาย (L1 / L2) เอง
+Agent review is not deterministic. Two pilot runs on the same code gave different severities and OWASP categories for some findings. Use the result to help a reviewer, not to replace VA / pentest before go-live, and do not conclude that an app "passes ASVS" from this report: the system owner has to choose the target level (L1 or L2).
 
-## วิธีใช้
+## Usage
 
-1. copy โฟลเดอร์ `.github/` ไปไว้ที่ root ของ repo โปรเจกต์ (Copilot อ่าน `.github` จาก root เท่านั้น) ลบ skill ของ domain ที่ไม่ได้ใช้ออก เช่น โปรเจกต์ที่ไม่มีอนุมัติไม่ต้องมี `maker-checker-workflow` และ `risk-matrix-grading`
-2. copy ไฟล์ตัวอย่างที่ใกล้เคียงที่สุดจาก `examples/` ไปเป็น `.github/copilot-instructions.md` แล้วแก้ scope, role, ชื่อตาราง history, stack และ path ของ BRD หรือ prototype ให้ตรงกับโปรเจกต์ agent `security-reviewer` และ `test-engineer` อ่านไฟล์นี้เพื่อดูว่าโปรเจกต์มี feature ไหนบ้าง
-3. แก้ไฟล์ที่เป็นตัวอย่าง
-   - `.github/skills/rbac-role-matrix/references/role-matrix.csv` เป็น**ข้อมูลตัวอย่าง** ให้แทนด้วยตารางสิทธิ์จาก BRD จริง โดยใช้คอลัมน์และรหัสค่าเดิม (Y, N, OWN_DEPT, OWN_RECORD, OWN_DEPT_NOT_SELF, Y_REMARK, OWN_RECORD_DRAFT)
-   - `risk-matrix-grading` อ่าน `docs/brd/risk-matrix.csv` ที่ไม่ได้อยู่ใน repo นี้ ต้องสร้างเองให้มี 25 แถว (likelihood, impact, level) ถ้ายังไม่มี matrix จริงให้ใส่คำว่า PLACEHOLDER ในไฟล์
-4. เตรียมเครื่อง: Node.js 24, Google Chrome และ `uv` (ใช้ `uvx semgrep` ไม่ต้องติดตั้งแบบ global)
-5. รันทีละ step แล้ว commit เองหลังแต่ละ step
+1. Copy `.github/` to the root of your project repo (Copilot only reads `.github` at the root). Remove domain skills you do not need; a project without approvals does not need `maker-checker-workflow` or `risk-matrix-grading`.
+2. Copy the closest file from `examples/` to `.github/copilot-instructions.md` and change the scope, roles, history table name, stack and BRD or prototype path. `security-reviewer` and `test-engineer` read this file to know which features the project has.
+3. Replace the sample files:
+   - `.github/skills/rbac-role-matrix/references/role-matrix.csv` is **sample data**. Replace it with the permission table from your BRD, keeping the same columns and value codes (Y, N, OWN_DEPT, OWN_RECORD, OWN_DEPT_NOT_SELF, Y_REMARK, OWN_RECORD_DRAFT).
+   - `risk-matrix-grading` reads `docs/brd/risk-matrix.csv`, which is not in this repo. Create it with 25 rows (likelihood, impact, level). If you do not have the real matrix yet, put PLACEHOLDER in the file.
+4. Prepare the machine: Node.js 24, Google Chrome and `uv` (`uvx semgrep` runs Semgrep without a global install).
+5. Run one step at a time and commit yourself after each step.
 
-ตัวอย่างบน Copilot CLI:
+Copilot CLI example:
 
 ```bash
-# Step 1: spec (เขียนไฟล์ได้ แต่รัน shell ไม่ได้)
+# Step 1: spec (can write files, cannot run shell)
 copilot -p "Write the spec for the risk register module from docs/brd/ to specs/risk-register/spec.md" \
   --agent brd-analyst --model auto --max-ai-credits 40 \
   --allow-tool write --deny-tool shell --no-ask-user --share logs/step1.md
 
-# Step 7: SAST + ASVS (agent สตาร์ต server เองเพื่อตรวจ header แล้วปิดเมื่อเสร็จ)
+# Step 7: SAST + ASVS (the agent starts the server for header checks and stops it when done)
 copilot -p "Run a local SAST, OWASP Top 10 2025 and OWASP ASVS v5.0.0 review of this application following your agent instructions and the owasp-sast-scan skill, including every row of references/asvs-v5-checklist.md. For the HTTP checks start the app with PORT=3211 and a temporary DB_PATH, and stop it when done. Write reports/owasp-sast-report.md." \
   --agent owasp-sast --model auto --max-ai-credits 40 --allow-all-tools \
   --deny-tool 'shell(git push)' --deny-tool 'shell(git commit)' --no-ask-user --share logs/step7.md
 ```
 
-`--model auto` ใช้ Copilot Fusion ซึ่งเลือก model ให้ทีละ session ตามความซับซ้อนของงาน ค่าใช้จ่ายแต่ละรอบจึงไม่เท่ากัน ใส่ `--max-ai-credits` ทุกคำสั่งเพื่อจำกัดเพดาน
+`--model auto` uses Copilot Fusion, which picks a model per session based on task complexity, so cost varies between runs. Set `--max-ai-credits` on every command to cap it.
 
-บน VS Code ให้เลือก agent จาก dropdown ใน Chat view และเลือก model เป็น Auto รอให้หน้าต่างโหลดเสร็จก่อนส่ง prompt ใน pilot พบว่าถ้าส่งเร็วเกินไป VS Code จะไม่ใช้ custom agent และไม่มีคำเตือน ควรปิด `chat.tools.autoApprove` ด้วย เพื่อให้เห็นว่า agent ขออนุมัติทำอะไรบ้าง
+In VS Code, pick the agent from the dropdown in the Chat view and set the model to Auto. Wait for the window to finish loading before sending the prompt: in the pilot, sending too early made VS Code skip the custom agent without any warning. Turn off `chat.tools.autoApprove` so you can see what the agent asks to do.
 
-## ใช้คู่กับ GitHub Spec Kit
+## Using it with GitHub Spec Kit
 
-agent ชุดนี้ใช้ร่วมกับ [Spec Kit](https://github.com/github/spec-kit) ได้ `specify init` เพิ่ม skill `speckit-*` 9 ตัวและโฟลเดอร์ `.specify/` โดยไม่แก้ไฟล์ใน `.github/` เดิม (ทดสอบกับ v1.5.1 บน repo ที่มี agent และ skill ชุดนี้อยู่แล้ว) ใช้ `/speckit-specify` แทน `brd-analyst` ได้ และควรย้าย NFR ของ BRD ไปไว้ใน `.specify/memory/constitution.md` เพื่อให้ทุก plan ถูกตรวจกับรายการเดียวกัน ส่วน skill ของ domain (`rbac-role-matrix`, `maker-checker-workflow`, `risk-matrix-grading`) ยังใช้ตอน implement เหมือนเดิม
+These agents work alongside [Spec Kit](https://github.com/github/spec-kit). `specify init` adds 9 `speckit-*` skills and a `.specify/` folder without changing existing files in `.github/` (tested with v1.5.1 on a repo that already had these agents and skills). You can use `/speckit-specify` instead of `brd-analyst`, and put the BRD's NFRs in `.specify/memory/constitution.md` so every plan is checked against the same list. The domain skills (`rbac-role-matrix`, `maker-checker-workflow`, `risk-matrix-grading`) are still used during implementation.
 
-macOS (ทดสอบแล้ว)
+macOS (tested):
 
 ```bash
-brew install uv                    # หรือ curl -LsSf https://astral.sh/uv/install.sh | sh
+brew install uv                    # or: curl -LsSf https://astral.sh/uv/install.sh | sh
 uv tool install specify-cli==1.5.1
 specify version
 cd <project>
 specify init --here --force --integration copilot
-copilot skill list | grep speckit  # ต้องเห็น 9 ตัว
+copilot skill list | grep speckit  # should list 9 skills
 ```
 
-Windows (ตาม docs ของ Spec Kit และ uv ยังไม่ได้ทดสอบบนเครื่อง Windows)
+Windows (from the Spec Kit and uv docs, not yet tested on a Windows machine):
 
 ```powershell
 winget install --id=astral-sh.uv -e
-winget install --id Microsoft.PowerShell --source winget   # script ของ Spec Kit ต้องใช้ PowerShell 7+
-# เปิด terminal ใหม่ (pwsh)
+winget install --id Microsoft.PowerShell --source winget   # Spec Kit scripts need PowerShell 7+
+# open a new terminal (pwsh)
 uv tool install specify-cli==1.5.1
 specify version
 cd <project>
@@ -115,16 +115,16 @@ specify init --here --force --integration copilot --script ps
 copilot skill list | Select-String speckit
 ```
 
-`--force` จำเป็นเพราะโฟลเดอร์มีไฟล์อยู่แล้ว ถ้าเครื่อง Windows ลง PowerShell 7 ไม่ได้ให้ใช้ `--script py` ถ้าไม่มี Python 3.11+ uv จะโหลดให้ตอน install แต่เครื่องต้องออก PyPI ได้ หลัง init ให้ commit `.github/skills/speckit-*` และ `.specify/` เพื่อให้ทั้งทีมใช้คำสั่งชุดเดียวกัน
+`--force` is needed because the folder is not empty. If PowerShell 7 cannot be installed, use `--script py`. If Python 3.11+ is missing, uv downloads it during install, but the machine must be able to reach PyPI. After `init`, commit `.github/skills/speckit-*` and `.specify/` so the whole team uses the same commands.
 
-## ข้อควรระวัง
+## Caveats
 
-- สิทธิ์ของ agent ใน VS Code กำหนดได้แค่ `tools` ใน agent profile ไม่มี `--deny-tool` แบบ CLI
-- ถ้ามี agent ระดับ org ชื่อเดียวกัน (เช่น `security-reviewer`) จะเกิดชื่อซ้ำ ควรเติม prefix ให้ชื่อ agent ของโปรเจกต์
-- skill ที่เขียนผิด agent ก็ทำผิดตาม ใน pilot finding ทั้ง 2 ข้อที่ Gate 2 มาจาก skill ที่ขัดกับ BRD ไม่ได้มาจากโค้ด ควร review skill เหมือน review โค้ด
-- prompt และโค้ดที่ agent อ่านถูกส่งไปประมวลผลที่ Copilot ใช้ข้อมูล mock เท่านั้น
+- In VS Code, agent permissions can only be set through `tools` in the agent profile; there is no equivalent of the CLI's `--deny-tool`.
+- An org-level agent with the same name (for example `security-reviewer`) causes a name clash. Add a prefix to project agent names.
+- If a skill is wrong, the agent follows it. In the pilot, both findings at Gate 2 came from skills that contradicted the BRD, not from the code. Review skills the way you review code.
+- Prompts and the code the agent reads are sent to Copilot for processing. Use mock data only.
 
-## อ้างอิง
+## References
 
 GitHub Copilot
 
@@ -142,32 +142,32 @@ GitHub Copilot
 
 Spec Kit
 
-- [github/spec-kit](https://github.com/github/spec-kit) และ [Installation guide](https://github.github.io/spec-kit/installation.html)
-- [specify-cli บน PyPI](https://pypi.org/project/specify-cli/)
+- [github/spec-kit](https://github.com/github/spec-kit) and the [Installation guide](https://github.github.io/spec-kit/installation.html)
+- [specify-cli on PyPI](https://pypi.org/project/specify-cli/)
 - [uv: Installation](https://docs.astral.sh/uv/getting-started/installation/)
 - [Installing PowerShell on Windows](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell-on-windows)
 
 Security
 
-- [OWASP ASVS v5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0_release/5.0/en) และ [หน้าโครงการ OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/)
+- [OWASP ASVS v5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0_release/5.0/en) and the [OWASP ASVS project page](https://owasp.org/www-project-application-security-verification-standard/)
 - [OWASP Top 10:2025](https://owasp.org/Top10/2025/)
-- [github/awesome-copilot: security-and-owasp.instructions.md](https://github.com/github/awesome-copilot/blob/main/instructions/security-and-owasp.instructions.md) (ต้นทางของ `references/security-and-owasp.md`)
+- [github/awesome-copilot: security-and-owasp.instructions.md](https://github.com/github/awesome-copilot/blob/main/instructions/security-and-owasp.instructions.md) (source of `references/security-and-owasp.md`)
 - Semgrep rulesets: [p/owasp-top-ten](https://semgrep.dev/p/owasp-top-ten), [p/javascript](https://semgrep.dev/p/javascript), [p/nodejsscan](https://semgrep.dev/p/nodejsscan)
 - [eslint-plugin-security](https://github.com/eslint-community/eslint-plugin-security)
 - [npm audit](https://docs.npmjs.com/cli/commands/npm-audit)
 - [Helmet](https://helmetjs.github.io/)
-- [สำนักงานคณะกรรมการคุ้มครองข้อมูลส่วนบุคคล (PDPC)](https://www.pdpc.or.th/)
+- [Thailand Personal Data Protection Committee (PDPC)](https://www.pdpc.or.th/)
 
-Runtime และ test
+Runtime and testing
 
 - [Node.js `node:sqlite`](https://nodejs.org/api/sqlite.html)
 - [Node.js `node:test`](https://nodejs.org/api/test.html)
 - [SQLite CREATE TRIGGER](https://www.sqlite.org/lang_createtrigger.html)
-- [Playwright: Getting started](https://playwright.dev/docs/intro) และ [Web server](https://playwright.dev/docs/test-webserver)
+- [Playwright: Getting started](https://playwright.dev/docs/intro) and [Web server](https://playwright.dev/docs/test-webserver)
 - [uv: Using tools (uvx)](https://docs.astral.sh/uv/guides/tools/)
 - [MoSCoW method](https://en.wikipedia.org/wiki/MoSCoW_method)
 
-## License ของไฟล์ที่นำมาใช้
+## Licenses of reused files
 
-- `references/security-and-owasp.md` มาจาก github/awesome-copilot ภายใต้ MIT License
-- `references/asvs-v5-checklist.md` ย่อมาจาก OWASP ASVS v5.0.0 ภายใต้ CC BY-SA 4.0 โดยใช้เลขข้อและ level ตามต้นฉบับ แต่ย่อข้อความให้สั้นลง
+- `references/security-and-owasp.md` comes from github/awesome-copilot under the MIT License.
+- `references/asvs-v5-checklist.md` is condensed from OWASP ASVS v5.0.0 under CC BY-SA 4.0. Requirement IDs and levels follow the original; the wording is shortened.
