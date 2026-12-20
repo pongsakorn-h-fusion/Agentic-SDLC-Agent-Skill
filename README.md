@@ -2,12 +2,16 @@
 
 ชุด custom agent และ skill สำหรับ GitHub Copilot ที่ใช้พาระบบ back-office จาก BRD หรือ HTML prototype ไปถึงแอปที่มี test, E2E และผลตรวจ security โดยรันบนเครื่องด้วย Copilot CLI หรือ VS Code agent mode กับ license Copilot Business ไม่ต้องใช้ cloud agent หรือ GitHub Actions
 
-มี 2 ชุด แต่ละชุดเป็นโฟลเดอร์ `.github` ที่ copy ไปวางที่ root ของโปรเจกต์ได้ทันที
+agent และ skill ทั้งหมดอยู่ใน `.github/` ชุดเดียว ใช้ได้ทั้งโปรเจกต์ที่เริ่มจาก BRD และที่เริ่มจาก HTML prototype ส่วนที่ต่างกันตามระบบเขียนไว้ใน `copilot-instructions.md` ซึ่งมีตัวอย่าง 2 ระบบใน `examples/`
 
-| โฟลเดอร์ | ต้นทาง | ระบบตัวอย่าง |
-|---|---|---|
-| `rcsa/.github` | BRD (Markdown + ภาพหน้าจอ) | Risk Register และ RCSA: 5 role, จำกัดข้อมูลตามสายงาน, risk matrix 5x5, Maker-Checker, admin override, change history แบบ append-only |
-| `sales-doc/.github` | HTML prototype | ระบบเอกสารประกอบการขาย: master data, upload ไฟล์, สิทธิ์ตาม role, history log |
+| Path | มีอะไร |
+|---|---|
+| `.github/agents/` | custom agent 4 ตัว |
+| `.github/skills/` | skill 9 ตัว: 5 ตัวใช้ได้กับทุกโปรเจกต์ อีก 4 ตัวเป็นของ domain ที่มีอนุมัติและ risk matrix |
+| `examples/rcsa/copilot-instructions.md` | ตัวอย่างจาก BRD: Risk Register และ RCSA มี 5 role, จำกัดข้อมูลตามสายงาน, risk matrix 5x5, Maker-Checker, admin override, change history แบบ append-only |
+| `examples/sales-doc/copilot-instructions.md` | ตัวอย่างจาก HTML prototype: ระบบเอกสารประกอบการขาย มี master data, upload ไฟล์, สิทธิ์ตาม role, history log |
+
+repo นี้ไม่มี `.github/copilot-instructions.md` ที่ root เพราะไม่ได้ตั้งใจให้ Copilot โหลด instruction ของระบบตัวอย่างขณะแก้ไข repo นี้
 
 ## วิธีทำงาน
 
@@ -27,21 +31,21 @@ agent แต่ละตัวทำหนึ่ง phase และอ่าน 
 
 ## Agent และ skill
 
-| ชื่อ | ประเภท | ชุด | ทำอะไร |
+| ชื่อ | ประเภท | ใช้เมื่อ | ทำอะไร |
 |---|---|---|---|
-| `brd-analyst` | agent | ทั้งสอง | เขียน spec จาก BRD หรือ prototype แก้ได้เฉพาะ `specs/` สิ่งที่ต้นทางไม่ได้เขียนให้ไปอยู่ใน Open questions ห้ามเดาเป็น AC |
-| `test-engineer` | agent | ทั้งสอง | เขียน test ด้วย `node:test` ตาม AC ID ถ้าเจอ bug ให้รายงาน ห้ามแก้ product code |
-| `security-reviewer` | agent | ทั้งสอง | review แบบ read-only (tools: read, search) ตาม checklist |
-| `owasp-sast` | agent | ทั้งสอง | รัน SAST บนเครื่องและเขียน report แก้ได้เฉพาะ `reports/` และไฟล์ config ของ ESLint |
-| `brd-to-user-story` | skill | ทั้งสอง | รูปแบบ US-xx / AC-xx.y, MoSCoW ตาม BRD, ตาราง FR ID ไป US ID |
-| `brd-to-production` | skill | rcsa | สร้างหน้าจอจากตาราง field ของ BRD, ทุก action เป็น REST endpoint ที่ตรวจสิทธิ์และเขียน history ใน transaction เดียวกัน |
-| `prototype-to-production` | skill | sales-doc | แปลง prototype HTML เป็น API + DB + UI โดยย้ายการตรวจสิทธิ์จากหน้าจอไปที่ server |
-| `rbac-role-matrix` | skill | rcsa | โหลด `references/role-matrix.csv` ตอน start เป็นฟังก์ชัน `can()` ตัวเดียว, 401 / 403 / 404 ตามกรณี, test สร้างจาก CSV |
-| `risk-matrix-grading` | skill | rcsa | คำนวณ grade และ level จาก lookup table 25 ช่องที่ server เท่านั้น |
-| `maker-checker-workflow` | skill | rcsa | state machine Draft / Pending / Approved / Returned, คนส่งอนุมัติงานตัวเองไม่ได้, transition นอกตารางได้ 409 |
-| `audit-log-pdpa-check` | skill | ทั้งสอง | checklist ของ audit trail, RBAC ฝั่ง server, PDPA และข้อ ASVS ที่ reviewer ต้องดู |
-| `playwright-e2e` | skill | ทั้งสอง | E2E ด้วย `@playwright/test` ใช้ Chrome ที่มีในเครื่อง (`channel: 'chrome'`) ไม่ต้องดาวน์โหลด browser |
-| `owasp-sast-scan` | skill | ทั้งสอง | Semgrep + ESLint security + npm audit, triage ทุก finding โดยอ่านโค้ด, ตรวจ anti-pattern ที่ scanner มองไม่เห็น และไล่ checklist ASVS |
+| `brd-analyst` | agent | ทุกโปรเจกต์ | เขียน spec จาก BRD หรือ prototype แก้ได้เฉพาะ `specs/` สิ่งที่ต้นทางไม่ได้เขียนให้ไปอยู่ใน Open questions ห้ามเดาเป็น AC |
+| `test-engineer` | agent | ทุกโปรเจกต์ | เขียน test ด้วย `node:test` ตาม AC ID ถ้าเจอ bug ให้รายงาน ห้ามแก้ product code |
+| `security-reviewer` | agent | ทุกโปรเจกต์ | review แบบ read-only (tools: read, search) ตาม checklist |
+| `owasp-sast` | agent | ทุกโปรเจกต์ | รัน SAST บนเครื่องและเขียน report แก้ได้เฉพาะ `reports/` และไฟล์ config ของ ESLint |
+| `brd-to-user-story` | skill | ทุกโปรเจกต์ | รูปแบบ US-xx / AC-xx.y, MoSCoW ตาม BRD, ตาราง FR ID ไป US ID |
+| `brd-to-production` | skill | เริ่มจาก BRD | สร้างหน้าจอจากตาราง field ของ BRD, ทุก action เป็น REST endpoint ที่ตรวจสิทธิ์และเขียน history ใน transaction เดียวกัน |
+| `prototype-to-production` | skill | เริ่มจาก prototype | แปลง prototype HTML เป็น API + DB + UI โดยย้ายการตรวจสิทธิ์จากหน้าจอไปที่ server |
+| `rbac-role-matrix` | skill | มีตารางสิทธิ์ตาม role และสายงาน | โหลด `references/role-matrix.csv` ตอน start เป็นฟังก์ชัน `can()` ตัวเดียว, 401 / 403 / 404 ตามกรณี, test สร้างจาก CSV |
+| `risk-matrix-grading` | skill | มี risk matrix 5x5 (RCSA) | คำนวณ grade และ level จาก lookup table 25 ช่องที่ server เท่านั้น |
+| `maker-checker-workflow` | skill | มี workflow อนุมัติ | state machine Draft / Pending / Approved / Returned, คนส่งอนุมัติงานตัวเองไม่ได้, transition นอกตารางได้ 409 |
+| `audit-log-pdpa-check` | skill | ทุกโปรเจกต์ | checklist ของ audit trail, RBAC ฝั่ง server, PDPA และข้อ ASVS ที่ reviewer ต้องดู |
+| `playwright-e2e` | skill | ทุกโปรเจกต์ | E2E ด้วย `@playwright/test` ใช้ Chrome ที่มีในเครื่อง (`channel: 'chrome'`) ไม่ต้องดาวน์โหลด browser |
+| `owasp-sast-scan` | skill | ทุกโปรเจกต์ | Semgrep + ESLint security + npm audit, triage ทุก finding โดยอ่านโค้ด, ตรวจ anti-pattern ที่ scanner มองไม่เห็น และไล่ checklist ASVS |
 
 ### วิธีตรวจ security
 
@@ -55,10 +59,10 @@ agent review ให้ผลไม่เหมือนกันทุกรอ�
 
 ## วิธีใช้
 
-1. copy `rcsa/.github` หรือ `sales-doc/.github` ไปไว้ที่ root ของ repo โปรเจกต์ Copilot จะไม่โหลด `.github` ที่อยู่ในโฟลเดอร์ย่อย
-2. แก้ `copilot-instructions.md` ให้ตรงกับ scope, stack และ path ของ BRD ในโปรเจกต์
+1. copy โฟลเดอร์ `.github/` ไปไว้ที่ root ของ repo โปรเจกต์ (Copilot อ่าน `.github` จาก root เท่านั้น) ลบ skill ของ domain ที่ไม่ได้ใช้ออก เช่น โปรเจกต์ที่ไม่มีอนุมัติไม่ต้องมี `maker-checker-workflow` และ `risk-matrix-grading`
+2. copy ไฟล์ตัวอย่างที่ใกล้เคียงที่สุดจาก `examples/` ไปเป็น `.github/copilot-instructions.md` แล้วแก้ scope, role, ชื่อตาราง history, stack และ path ของ BRD หรือ prototype ให้ตรงกับโปรเจกต์ agent `security-reviewer` และ `test-engineer` อ่านไฟล์นี้เพื่อดูว่าโปรเจกต์มี feature ไหนบ้าง
 3. แก้ไฟล์ที่เป็นตัวอย่าง
-   - `rcsa/.github/skills/rbac-role-matrix/references/role-matrix.csv` เป็น**ข้อมูลตัวอย่าง** ให้แทนด้วยตารางสิทธิ์จาก BRD จริง โดยใช้คอลัมน์และรหัสค่าเดิม (Y, N, OWN_DEPT, OWN_RECORD, OWN_DEPT_NOT_SELF, Y_REMARK, OWN_RECORD_DRAFT)
+   - `.github/skills/rbac-role-matrix/references/role-matrix.csv` เป็น**ข้อมูลตัวอย่าง** ให้แทนด้วยตารางสิทธิ์จาก BRD จริง โดยใช้คอลัมน์และรหัสค่าเดิม (Y, N, OWN_DEPT, OWN_RECORD, OWN_DEPT_NOT_SELF, Y_REMARK, OWN_RECORD_DRAFT)
    - `risk-matrix-grading` อ่าน `docs/brd/risk-matrix.csv` ที่ไม่ได้อยู่ใน repo นี้ ต้องสร้างเองให้มี 25 แถว (likelihood, impact, level) ถ้ายังไม่มี matrix จริงให้ใส่คำว่า PLACEHOLDER ในไฟล์
 4. เตรียมเครื่อง: Node.js 24, Google Chrome และ `uv` (ใช้ `uvx semgrep` ไม่ต้องติดตั้งแบบ global)
 5. รันทีละ step แล้ว commit เองหลังแต่ละ step
