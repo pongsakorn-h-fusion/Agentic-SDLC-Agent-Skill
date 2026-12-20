@@ -6,8 +6,8 @@ All agents and skills live in one `.github/` folder and work for projects that s
 
 | Path | Contents |
 |---|---|
-| `.github/agents/` | 4 custom agents |
-| `.github/skills/` | 9 skills: 5 for any project, 4 for domains with approvals and a risk matrix |
+| `.github/agents/` | 6 custom agents |
+| `.github/skills/` | 10 skills: 6 for any project, 4 for domains with approvals and a risk matrix |
 | `examples/rcsa/copilot-instructions.md` | Example from a BRD: Risk Register and RCSA with 5 roles, department scoping, a 5x5 risk matrix, Maker-Checker, admin override and an append-only change history |
 | `examples/sales-doc/copilot-instructions.md` | Example from an HTML prototype: a sales document system with master data, file upload, role-based permissions and a history log |
 
@@ -21,7 +21,8 @@ Each agent handles one phase and reads the skills it needs. A person decides at 
 |---|---|---|---|
 | 1. Spec | `brd-analyst` | `brd-to-user-story` | `specs/<feature>/spec.md`: user stories, numbered ACs, traceability back to FR IDs, open questions |
 | Gate 1 | Person | | Answer the open questions and check the Out of scope section for anything that slipped out |
-| 2. Implement | default agent | `brd-to-production` or `prototype-to-production` + domain skills | API, SQLite + triggers, UI |
+| 2a. Plan | `planner` | `implementation-tracking` | `specs/<feature>/implementation.md`: phases, tasks with fixed IDs, a runnable "Done when" per task |
+| 2b. Implement | `implementer` (or the default agent) | `implementation-tracking`, `brd-to-production` or `prototype-to-production` + domain skills | API, SQLite + triggers, UI, one commit per task, `changes.md` |
 | 3. Test | `test-engineer` | `playwright-e2e` for ACs that need a browser | Tests named by AC ID, `reports/test-report.md` |
 | 4. Review | `security-reviewer` (read-only) | `audit-log-pdpa-check` | Finding table with ASVS IDs and a PASS / FAIL verdict |
 | Gate 2 | Person | | Triage each finding and compare it with the BRD, not with the skill |
@@ -36,6 +37,8 @@ Each agent handles one phase and reads the skills it needs. A person decides at 
 | `brd-analyst` | agent | Any project | Writes the spec from a BRD or prototype and can only edit `specs/`. Anything the source does not state goes to Open questions instead of becoming a guessed AC |
 | `test-engineer` | agent | Any project | Writes `node:test` tests by AC ID. Reports bugs and never edits product code |
 | `security-reviewer` | agent | Any project | Read-only review (tools: read, search) against the checklist |
+| `planner` | agent | Any project | Turns the approved spec into a phase checklist. Can only edit `specs/` and writes no code |
+| `implementer` | agent | Any project | Works through the checklist one task at a time: ticks a task only after its check passes, logs it in `changes.md`, commits `<task ID>: <title>`. Resumes from the checklist in a new session |
 | `owasp-sast` | agent | Any project | Runs local SAST and writes the report. Can only edit `reports/` and the ESLint config |
 | `brd-to-user-story` | skill | Any project | US-xx / AC-xx.y format, MoSCoW from the BRD, FR ID to US ID table |
 | `brd-to-production` | skill | Starting from a BRD | Builds screens from the BRD field tables; every action is a REST endpoint that checks permissions and writes history in the same transaction |
@@ -45,6 +48,7 @@ Each agent handles one phase and reads the skills it needs. A person decides at 
 | `maker-checker-workflow` | skill | Approval workflow | Draft / Pending / Approved / Returned state machine; makers cannot approve their own work; transitions outside the table return 409 |
 | `audit-log-pdpa-check` | skill | Any project | Checklist for audit trail, server-side RBAC, PDPA and the ASVS items the reviewer must check |
 | `playwright-e2e` | skill | Any project | E2E with `@playwright/test` on the installed Chrome (`channel: 'chrome'`), no browser download |
+| `implementation-tracking` | skill | Any project | Format of `implementation.md` and `changes.md`, task ID rules, and the resume steps |
 | `owasp-sast-scan` | skill | Any project | Semgrep + ESLint security + npm audit, triages every finding by reading the code, checks anti-patterns scanners miss and walks the ASVS checklist |
 
 ### How the security check works
@@ -67,7 +71,7 @@ Agent review is not deterministic. Two pilot runs on the same code gave differen
    - `.github/skills/rbac-role-matrix/references/role-matrix.csv` is **sample data**. Replace it with the permission table from your BRD, keeping the same columns and value codes (Y, N, OWN_DEPT, OWN_RECORD, OWN_DEPT_NOT_SELF, Y_REMARK, OWN_RECORD_DRAFT).
    - `risk-matrix-grading` reads `docs/brd/risk-matrix.csv`, which is not in this repo. Create it with 25 rows (likelihood, impact, level). If you do not have the real matrix yet, put PLACEHOLDER in the file.
 4. Prepare the machine: Node.js 24, Google Chrome and `uv` (`uvx semgrep` runs Semgrep without a global install).
-5. Run one step at a time and commit yourself after each step.
+5. Run one step at a time and commit yourself after each step. Step 2b is the exception: `implementer` commits each task itself.
 
 Copilot CLI example:
 
@@ -87,9 +91,33 @@ copilot -p "Run a local SAST, OWASP Top 10 2025 and OWASP ASVS v5.0.0 review of 
 
 In VS Code, pick the agent from the dropdown in the Chat view and set the model to Auto. Wait for the window to finish loading before sending the prompt: in the pilot, sending too early made VS Code skip the custom agent without any warning. Turn off `chat.tools.autoApprove` so you can see what the agent asks to do.
 
+## Resuming an interrupted implementation
+
+`implementation.md` in the repo holds the progress, not the chat. A new session reads it and `changes.md`, compares them with `git log` and `git status`, and continues from the first unticked task. Tasks that are ticked but have no matching commit get checked again; uncommitted changes for the next task are reviewed and finished.
+
+```bash
+# plan (writes only under specs/)
+copilot -p "Plan the implementation of specs/<feature>/spec.md following your agent instructions and the implementation-tracking skill." \
+  --agent planner --model auto --max-ai-credits 30 --allow-tool write --deny-tool shell --no-ask-user --share logs/plan.md
+
+# implement; run the same command again after an interruption
+copilot -p "Implement specs/<feature>/implementation.md following your agent instructions and the implementation-tracking skill." \
+  --agent implementer --model auto --max-ai-credits 60 --allow-all-tools \
+  --deny-tool 'shell(git push)' --no-ask-user --share logs/implement.md
+```
+
+Pilot result on the RCSA example: the planner wrote 9 phases and 23 tasks (0.56 credits). The first implementer run was killed after 7 minutes, with 12 tasks committed and the 13th half done and uncommitted. A second run in a new session found the uncommitted work, finished that task and completed the rest: 23 of 23 ticked, each with its own commit, `npm test` 24/24, 3.69 credits for both runs.
+
+Before you rely on it:
+
+- The implementer runs `git commit` itself, so `--deny-tool 'shell(git commit)'` must not be set. Review the commits before you push.
+- The Copilot CLI added a `Co-authored-by: Copilot` trailer to some commits even though the agent asks for none. Check `git log` if your team does not want trailers.
+- A tick is only as good as its "Done when". In the pilot, the UI tasks only checked static HTML, so `test-engineer` and `playwright-e2e` are still needed afterwards.
+- Ticking is a prompt rule, not something a tool enforces. At Gate 2, compare the ticked tasks with the commits and the test report.
+
 ## Using it with GitHub Spec Kit
 
-These agents work alongside [Spec Kit](https://github.com/github/spec-kit). `specify init` adds 9 `speckit-*` skills and a `.specify/` folder without changing existing files in `.github/` (tested with v1.5.1 on a repo that already had these agents and skills). You can use `/speckit-specify` instead of `brd-analyst`, and put the BRD's NFRs in `.specify/memory/constitution.md` so every plan is checked against the same list. The domain skills (`rbac-role-matrix`, `maker-checker-workflow`, `risk-matrix-grading`) are still used during implementation.
+These agents work alongside [Spec Kit](https://github.com/github/spec-kit). `specify init` adds 9 `speckit-*` skills and a `.specify/` folder without changing existing files in `.github/` (tested with v1.5.1 on a repo that already had these agents and skills). You can use `/speckit-specify` instead of `brd-analyst` and `/speckit-tasks` + `/speckit-implement` (which tick `tasks.md`) instead of `planner` + `implementer`, and put the BRD's NFRs in `.specify/memory/constitution.md` so every plan is checked against the same list. The domain skills (`rbac-role-matrix`, `maker-checker-workflow`, `risk-matrix-grading`) are still used during implementation.
 
 macOS (tested):
 
