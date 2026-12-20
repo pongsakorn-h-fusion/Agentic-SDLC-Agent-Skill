@@ -55,6 +55,8 @@ agent แต่ละตัวทำหนึ่ง phase และอ่าน 
 2. anti-pattern ที่ scanner จับไม่ได้ ใช้ `references/security-and-owasp.md` เช่น header (H1-H7), `X-Powered-By` (EX1), rate limit (AP1), log injection (L4), mass assignment (AZ4)
 3. checklist ASVS v5.0.0 ใน `references/asvs-v5-checklist.md` 58 ข้อ ส่วนใหญ่เป็น L1/L2 แต่ละข้อมีวิธีตรวจสำหรับ Node/Express และต้องเช็ค header ด้วย `curl -i` กับ server ที่รันอยู่ ข้อที่ขึ้นกับ SSO, session หรือ TLS ให้ใส่ผลเป็น `N/A-stub` ห้ามใส่ pass
 
+ใน pilot เมื่อเพิ่มชั้นที่ 3 finding จริงเพิ่มจาก 5 เป็น 14 ข้อในระบบเอกสารประกอบการขาย และจาก 6 เป็น 10 ข้อใน RCSA ที่จับได้เพิ่มเช่น `X-Powered-By`, ไม่มี `Cache-Control: no-store`, log injection และ id ที่ส่งเป็น array แล้วผ่านการตรวจ แต่ step 7 ใช้ 12 ถึง 15 AI credits จากเดิมราว 2 credits เพราะ Copilot Fusion เลือก gpt-6.1-terra แทน gpt-6-luna และ agent เรียก tool 45 ถึง 59 ครั้ง
+
 agent review ให้ผลไม่เหมือนกันทุกรอบ ใน pilot สองรอบที่รันกับโค้ดเดียวกันให้ severity และหมวด OWASP ต่างกันบางข้อ ใช้ผลนี้ช่วยคนตรวจได้ แต่ไม่ใช้แทน VA / pentest ก่อน go-live และไม่ควรสรุปว่าแอป "ผ่าน ASVS" จาก report นี้ เพราะเจ้าของระบบต้องเลือกระดับเป้าหมาย (L1 / L2) เอง
 
 ## วิธีใช้
@@ -75,8 +77,8 @@ copilot -p "Write the spec for the risk register module from docs/brd/ to specs/
   --agent brd-analyst --model auto --max-ai-credits 40 \
   --allow-tool write --deny-tool shell --no-ask-user --share logs/step1.md
 
-# Step 7: SAST
-copilot -p "Run the OWASP SAST scan and write reports/owasp-sast-report.md" \
+# Step 7: SAST + ASVS (agent สตาร์ต server เองเพื่อตรวจ header แล้วปิดเมื่อเสร็จ)
+copilot -p "Run a local SAST, OWASP Top 10 2025 and OWASP ASVS v5.0.0 review of this application following your agent instructions and the owasp-sast-scan skill, including every row of references/asvs-v5-checklist.md. For the HTTP checks start the app with PORT=3211 and a temporary DB_PATH, and stop it when done. Write reports/owasp-sast-report.md." \
   --agent owasp-sast --model auto --max-ai-credits 40 --allow-all-tools \
   --deny-tool 'shell(git push)' --deny-tool 'shell(git commit)' --no-ask-user --share logs/step7.md
 ```
@@ -84,6 +86,36 @@ copilot -p "Run the OWASP SAST scan and write reports/owasp-sast-report.md" \
 `--model auto` ใช้ Copilot Fusion ซึ่งเลือก model ให้ทีละ session ตามความซับซ้อนของงาน ค่าใช้จ่ายแต่ละรอบจึงไม่เท่ากัน ใส่ `--max-ai-credits` ทุกคำสั่งเพื่อจำกัดเพดาน
 
 บน VS Code ให้เลือก agent จาก dropdown ใน Chat view และเลือก model เป็น Auto รอให้หน้าต่างโหลดเสร็จก่อนส่ง prompt ใน pilot พบว่าถ้าส่งเร็วเกินไป VS Code จะไม่ใช้ custom agent และไม่มีคำเตือน ควรปิด `chat.tools.autoApprove` ด้วย เพื่อให้เห็นว่า agent ขออนุมัติทำอะไรบ้าง
+
+## ใช้คู่กับ GitHub Spec Kit
+
+agent ชุดนี้ใช้ร่วมกับ [Spec Kit](https://github.com/github/spec-kit) ได้ `specify init` เพิ่ม skill `speckit-*` 9 ตัวและโฟลเดอร์ `.specify/` โดยไม่แก้ไฟล์ใน `.github/` เดิม (ทดสอบกับ v1.5.1 บน repo ที่มี agent และ skill ชุดนี้อยู่แล้ว) ใช้ `/speckit-specify` แทน `brd-analyst` ได้ และควรย้าย NFR ของ BRD ไปไว้ใน `.specify/memory/constitution.md` เพื่อให้ทุก plan ถูกตรวจกับรายการเดียวกัน ส่วน skill ของ domain (`rbac-role-matrix`, `maker-checker-workflow`, `risk-matrix-grading`) ยังใช้ตอน implement เหมือนเดิม
+
+macOS (ทดสอบแล้ว)
+
+```bash
+brew install uv                    # หรือ curl -LsSf https://astral.sh/uv/install.sh | sh
+uv tool install specify-cli==1.5.1
+specify version
+cd <project>
+specify init --here --force --integration copilot
+copilot skill list | grep speckit  # ต้องเห็น 9 ตัว
+```
+
+Windows (ตาม docs ของ Spec Kit และ uv ยังไม่ได้ทดสอบบนเครื่อง Windows)
+
+```powershell
+winget install --id=astral-sh.uv -e
+winget install --id Microsoft.PowerShell --source winget   # script ของ Spec Kit ต้องใช้ PowerShell 7+
+# เปิด terminal ใหม่ (pwsh)
+uv tool install specify-cli==1.5.1
+specify version
+cd <project>
+specify init --here --force --integration copilot --script ps
+copilot skill list | Select-String speckit
+```
+
+`--force` จำเป็นเพราะโฟลเดอร์มีไฟล์อยู่แล้ว ถ้าเครื่อง Windows ลง PowerShell 7 ไม่ได้ให้ใช้ `--script py` ถ้าไม่มี Python 3.11+ uv จะโหลดให้ตอน install แต่เครื่องต้องออก PyPI ได้ หลัง init ให้ commit `.github/skills/speckit-*` และ `.specify/` เพื่อให้ทั้งทีมใช้คำสั่งชุดเดียวกัน
 
 ## ข้อควรระวัง
 
@@ -107,6 +139,13 @@ GitHub Copilot
 - [VS Code: Custom agents](https://code.visualstudio.com/docs/copilot/customization/custom-agents)
 - [VS Code: Agent skills](https://code.visualstudio.com/docs/copilot/customization/agent-skills)
 - [Agent Skills specification](https://agentskills.io/specification)
+
+Spec Kit
+
+- [github/spec-kit](https://github.com/github/spec-kit) และ [Installation guide](https://github.github.io/spec-kit/installation.html)
+- [specify-cli บน PyPI](https://pypi.org/project/specify-cli/)
+- [uv: Installation](https://docs.astral.sh/uv/getting-started/installation/)
+- [Installing PowerShell on Windows](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell-on-windows)
 
 Security
 
