@@ -1,0 +1,9 @@
+capability,Administrator,RiskManager,DepartmentHead,RiskChampion,RiskOwner
+data_scope,ALL,ALL,OWN_DEPT,OWN_DEPT,OWN_DEPT
+create_draft,Y,Y,Y,Y,N
+edit_draft_or_returned,Y,N,OWN_DEPT,OWN_RECORD,OWN_RECORD
+approve_or_return_risk,Y,N,OWN_DEPT_NOT_SELF,N,N
+reopen_risk,Y,N,OWN_DEPT,N,N
+admin_override,Y_REMARK,N,N,N,N
+delete_risk,Y,N,N,OWN_RECORD_DRAFT,N
+view_overview_board,Y,Y,N,N,N
